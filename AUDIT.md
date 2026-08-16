@@ -1,6 +1,6 @@
 # Аудит https://sferaauto24.ru
 
-Повторная проверка: **16 августа 2026** (после доработок). Первичный осмотр: 13 августа 2026.
+Последняя проверка: **16 августа 2026, ~05:25 UTC**. Предыдущие: 16.08 утро (~04:55) и 13.08.
 
 Объект: продакшен-сайт, не исходники репозитория `Konstantin03/terminal`.
 
@@ -10,19 +10,29 @@
 
 ---
 
-## Краткий итог сейчас (16.08)
+## Краткий итог сейчас (16.08, 05:25)
 
-Большая часть критичных замечаний закрыта: `providers` больше не читается анонимом, стоят HSTS/CSP/XFO, www уходит на apex, трафик на телефоне упал примерно с **10 МБ до 4.3 МБ**, TTI с **24 с до 18 с**. Accessibility **1.00**.
+С утра CSP расширили: Roboto и `apis.google.com` больше не режутся. CORS галереи сузили до своего домена. Остался один CSP-блок: iframe `https://uclieant-app.firebaseapp.com` (Firebase Auth). Скорость как утром: ~4.3–4.4 МБ, TTI ~18–20 с (разброс Lighthouse).
 
-Остаётся тяжёлый CanvasKit на CPU телефона и слишком строгий CSP (режет Roboto и `apis.google.com` — это бьёт по Firebase Auth).
-
-| Область | 13.08 | 16.08 | Комментарий |
+| Область | 13.08 | 16.08 утро | 16.08 05:25 |
 |---|---|---|---|
-| Безопасность | Слабо | Лучше | `providers` закрыт; витрина в `provider_public`; заголовки есть |
-| Скорость | Слабо | Средне | ~4.3 МБ вместо ~10 МБ; TTI всё ещё ~18 с |
-| SEO | Хорошо | Хорошо | www убран из sitemap |
-| Адаптив / a11y | Смешанно | Хорошо | зум чинят скриптом; `orientation: any` |
-| PWA | Слабо | Слабо | SW по-прежнему сам снимается |
+| Безопасность | Слабо | Лучше | Ещё лучше: CORS галереи не `*` |
+| Скорость | Слабо | Средне | Без смены (CanvasKit) |
+| SEO | Хорошо | Хорошо | Хорошо |
+| Адаптив / a11y | Смешанно | Хорошо | Хорошо (a11y 1.00) |
+| PWA | Слабо | Слабо | Слабо, SW всё ещё снимается |
+
+### Дельта с утра 16.08
+
+| Пункт | Утро 16.08 | Сейчас |
+|---|---|---|
+| CSP `fonts.gstatic.com` / `apis.google.com` | Блокировались | **Проходят** (Roboto и gapi в сети Lighthouse) |
+| CSP `frame-src` Firebase Hosting | Не проверяли отдельно | **Блок** `https://uclieant-app.firebaseapp.com/` |
+| Галерея CORS | `Access-Control-Allow-Origin: *` | **`https://sferaauto24.ru`** |
+| Lighthouse Performance | 0.61 | 0.61 |
+| TTI / TBT / трафик | 17.8 с / 8.9 с / 4.25 МБ | 19.8 с / 10.5 с / 4.36 МБ (шум прогона) |
+| Best Practices | 0.75 из‑за CSP | 0.75 — остался iframe Auth |
+| HTML last-modified | 04:49 UTC | **05:08 UTC** |
 
 ---
 
@@ -54,22 +64,18 @@
 
 ---
 
-## Что ещё не закрыто
+## Что ещё не закрыто (на 05:25)
 
-1. **CanvasKit** — по-прежнему единственный рендер. WASM ~2.2 МБ gzip + JS ~1.3 МБ; TBT ~9 с. На слабом телефоне узкое место то же.
-2. **CSP слишком узкий (новый регресс):** в консоли блокируются  
-   `https://fonts.gstatic.com/.../roboto...woff2` и  
-   `https://apis.google.com/js/api.js` (Firebase Auth).  
-   Имеет смысл добавить в CSP: `https://fonts.gstatic.com`, `https://apis.google.com`, при необходимости `https://*.firebaseapp.com` в `frame-src` / `script-src`.
-3. **`provider_public.phone`** открыт анонимам. Для «позвонить в СТО» это нормально; email/ИНН уже убраны.
-4. **`services`** по-прежнему публичный каталог (без ПДн).
-5. **Service Worker** всё ещё unregister — офлайна и мгновенного повторного захода нет.
-6. **`main.dart.js`** — `no-cache`; wasm кэшируется сутки — хорошо.
-7. **Галерея:** `Access-Control-Allow-Origin: *` на `/api/provider-gallery/`. Загрузка без проверки CORS с любого сайта; нужна проверка токена (снаружи не смотрели POST).
-8. **`/api/provider-gallery` без слэша** редиректит на `/api/provider-gallery/health`, а не на сам API.
-9. **Сертификат** до 15 сентября 2026 — следить за продлением.
-10. **`localhost`** остаётся в Firebase authorized domains.
-11. Иконка splash **154 КБ** PNG без смены.
+1. **CanvasKit** — единственный рендер. WASM ~2.2 МБ gzip + JS ~1.3 МБ; TBT ~9–10 с.
+2. **CSP `frame-src`:** добавить `https://*.firebaseapp.com` (или `https://uclieant-app.firebaseapp.com`), иначе iframe Firebase Auth режется. Roboto и `apis.google.com` уже разрешены.
+3. **`provider_public.phone`** открыт анонимам (для звонка в СТО — ок).
+4. **`services`** — публичный каталог без ПДн.
+5. **Service Worker** всё ещё unregister.
+6. **`main.dart.js`** — `no-cache`; wasm кэш сутки.
+7. **`/api/provider-gallery` без слэша** → 301 на `/health`, не на API. CORS уже свой домен.
+8. **Сертификат** до 15 сентября 2026.
+9. **`localhost`** в Firebase authorized domains.
+10. Иконка splash **154 КБ**.
 
 ---
 
